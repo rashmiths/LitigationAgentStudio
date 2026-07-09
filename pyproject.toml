@@ -1,0 +1,83 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "lit-agent-studio"
+version = "0.1.0"
+description = "Litigation Agent Studio — composable agent blocks for building a case. Backend core."
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "Proprietary" }
+authors = [{ name = "Nyayanidhi" }]
+
+dependencies = [
+    # config / models
+    "pydantic>=2.6",
+    "pydantic-settings>=2.2",
+    # database
+    "SQLAlchemy>=2.0",
+    "psycopg[binary]>=3.1",
+    "alembic>=1.13",
+    # Cloud SQL (IAM auth, no password) — sync driver pg8000
+    "cloud-sql-python-connector>=1.9",
+    "pg8000>=1.31",
+    # object storage
+    "google-cloud-storage>=2.14",
+    # OCR / Document AI
+    "google-cloud-documentai>=2.24",
+    # Gemini on Vertex AI (boundary detection + enrichment)
+    "google-genai>=1.0",
+    # prompt templates
+    "PyYAML>=6.0",
+    # pdf handling
+    "pypdf>=4.0",
+    "pdfplumber>=0.11",
+    "pypdfium2>=4.25",
+    # images
+    "Pillow>=10.0",
+    # office docs
+    "python-docx>=1.1",
+    "openpyxl>=3.1",
+    "python-pptx>=0.6.23",
+    # email
+    "extract-msg>=0.48",
+    "beautifulsoup4>=4.12",
+    # language detect
+    "langdetect>=1.0.9",
+    # cli / misc
+    "typer>=0.12",
+    "rich>=13.7",
+    # HTTP layer (orchestrator-driven entrypoints; Cloud Run Service)
+    "fastapi>=0.110",
+    "uvicorn[standard]>=0.29",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0",
+    "pytest-asyncio>=0.23",
+    "ruff>=0.4",
+    "mypy>=1.10",
+]
+
+[project.scripts]
+las = "lit_agent_studio.cli:app"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/lit_agent_studio"]
+# Ship non-Python assets (prompt templates) inside the wheel.
+artifacts = ["src/lit_agent_studio/**/*.yaml"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py39"
+
+[tool.ruff.lint]
+# No "UP": we target 3.9 and SQLAlchemy evaluates Mapped[...] annotations at
+# runtime, so `X | None` rewrites would crash. Keep correctness + import rules.
+select = ["E", "F", "I", "B"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]

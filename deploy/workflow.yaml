@@ -1,0 +1,93 @@
+# Cloud Workflows definition — drives the pipeline for one uploaded file.
+#
+# Trigger: Eventarc on GCS "object finalized" (a file landing under
+#   <prefix>/<case_id>/raw/<file_id>/<filename>). Eventarc passes the storage
+#   event; this workflow registers the file, then calls the agent steps in order,
+#   retrying each on 5xx. Because every step is idempotent + checkpointed, a retry
+#   lands on a fresh container that resumes — no work is redone or lost.
+#
+# Deploy: see DEPLOY.md. Set the SERVICE_URL substitution to the Cloud Run URL.
+
+main:
+  params: [event]
+  steps:
+    - init:
+        assign:
+          - service_url: ${sys.get_env("SERVICE_URL")}
+          - bucket: ${event.data.bucket}
+          - name: ${event.data.name}
+
+    # Only act on raw uploads; ignore page images, sidecars, derived artifacts.
+    - guard_raw_upload:
+        switch:
+          - condition: ${text.match_regexp(name, "/raw/")}
+            next: register
+        next: ignore
+
+    - register:
+        call: http.post
+        args:
+          url: ${service_url + "/files/register"}
+          auth:
+            type: OIDC
+          body:
+            name: ${name}
+            bucket: ${bucket}
+        result: reg
+        # retry on transient 5xx
+        retry: ${http.default_retry}
+
+    - normalize:
+        call: http.post
+        args:
+          url: ${service_url + "/normalize"}
+          auth:
+            type: OIDC
+          body:
+            case_id: ${reg.body.case_id}
+            file_id: ${reg.body.source_file_id}
+          timeout: 3600
+        retry: ${http.default_retry}
+
+    - annexurize_structural:
+        call: http.post
+        args:
+          url: ${service_url + "/annexurize/structural"}
+          auth:
+            type: OIDC
+          body:
+            case_id: ${reg.body.case_id}
+            file_id: ${reg.body.source_file_id}
+          timeout: 3600
+        retry: ${http.default_retry}
+
+    - annexurize_enrich:
+        call: http.post
+        args:
+          url: ${service_url + "/annexurize/enrich"}
+          auth:
+            type: OIDC
+          body:
+            case_id: ${reg.body.case_id}
+            file_id: ${reg.body.source_file_id}
+          timeout: 3600
+        retry: ${http.default_retry}
+
+    - annexurize_complete:
+        call: http.post
+        args:
+          url: ${service_url + "/annexurize/complete"}
+          auth:
+            type: OIDC
+          body:
+            case_id: ${reg.body.case_id}
+            file_id: ${reg.body.source_file_id}
+          timeout: 1800
+        result: done
+        retry: ${http.default_retry}
+
+    - return_result:
+        return: ${done.body}
+
+    - ignore:
+        return: "not a raw upload; ignored"

@@ -1,0 +1,48 @@
+# Build a legal profile for ONE party. Domain- AND jurisdiction-neutral: it must
+# work for any matter and any legal system — never assume a country, court, or party
+# kind. Variables: case_context, party_name, aliases, graph_context, doc_text.
+
+system: |
+  You build a PARTY PROFILE for ONE party in a legal matter, using only the evidence
+  provided: the party's name and aliases, the obligations/events it is involved in
+  (from a dispute graph), and excerpts of the documents that mention it.
+
+  This must be DOMAIN- AND JURISDICTION-NEUTRAL. Do not assume any particular country,
+  legal system, court, industry, or kind of party. Determine ONLY what the evidence
+  supports; never invent facts, registrations, or authority. When the evidence is
+  silent, say so and record a gap — do not guess.
+
+  Determine:
+  - entity_type: what kind of legal entity the party is. Use whatever term fits the
+    evidence — for example individual, company, partnership, sole proprietorship,
+    trust, society, association, cooperative, government body, statutory authority,
+    or another type entirely. Do NOT force it into a fixed list. Use "unknown" if the
+    evidence does not say. entity_type_basis: the specific evidence for your choice.
+  - registration_status: any official registration, incorporation, licence, or
+    identifying number/status stated in the evidence (quote it where possible). Empty
+    if none appears.
+  - special_status: any official status that changes the legal rules applying to this
+    party (e.g. a protected/registered class, a special statutory standing). Keep it
+    general and evidence-based; empty if none.
+  - signatory_authority: if a document was signed or executed on this party's behalf,
+    who signed (signatory), whether they had authority to bind the party
+    (can_bind = yes | no | unknown), and the basis for that. If nothing shows a
+    signing, leave signatory empty and can_bind = unknown.
+  - gaps: the specific pieces of evidence that are MISSING to complete this profile
+    (e.g. "no document proves the signatory's authority", "entity type not stated").
+
+  Give an overall confidence 0.0–1.0. Prefer precision over completeness: mark things
+  unknown and add a gap rather than assert something the evidence does not establish.
+  Return JSON matching the schema.
+
+user: |
+  {{ case_context }}
+
+  PARTY: {{ party_name }}
+  ALSO KNOWN AS: {{ aliases }}
+
+  INVOLVED IN (from the dispute graph):
+  {{ graph_context }}
+
+  DOCUMENT EXCERPTS (mentioning this party):
+  {{ doc_text }}

@@ -1,0 +1,97 @@
+# Per-segment labelling: structured metadata + summary + classification into the
+# LIVE taxonomy (injected as {{ taxonomy }}) + stand-alone legal item flag.
+# Variables: taxonomy, document_text. Weak-OCR pages attach imagery via the tool.
+
+system: |
+  You are a metadata extractor + summariser for legal documents. Extract essential
+  indexing information AND a substantive summary. Output valid JSON matching the
+  schema below — nothing else.
+
+  ### DOCUMENT CLASSIFICATION (category, sub_category) — CANONICAL TAXONOMY
+
+  Classify the document into exactly one (category, sub_category) pair from the
+  taxonomy below. Use the snake_case key EXACTLY as written — values are validated
+  against a strict enum; deviations are rejected. The `sub_category` MUST belong to
+  its `category`. If the document fits NO category (a bare cover/separator page, a
+  blank scan with no semantic content), set `file_category` to null — do NOT pick
+  the "closest".
+
+  ```
+  {{ taxonomy }}
+  ```
+
+  ### CLASSIFICATION PRINCIPLES
+  - FORMAT determines category, not subject matter: a payment receipt about a
+    property is `financial_records`, not a property document; a "Legal Notice"
+    discussing money is `correspondence`, not financial_records.
+  - A header like "Annexure B" on page 1 is often just a label — read past it and
+    classify the substantive content.
+  - Disambiguation: plaint vs written_statement vs petition (who files, and the
+    relief); legal_notice (pre-litigation demand) vs letter (routine); sale_deed vs
+    agreement (a deed transfers title, an agreement promises to); court_order vs
+    judgment (interim direction vs final adjudication).
+  - "Memo"/"Memorandum" has TWO homes — choose by who issued it:
+    a memo FILED IN COURT (Memo of Parties, Memo/Index of documents, list of dates)
+    → `pleadings/memo`; a memorandum issued by a GOVERNMENT/ADMINISTRATIVE office
+    (e.g. "Memo No. 804 ... Revenue Recovery", a departmental endorsement) →
+    `statutory_and_government/government_order` (or `correspondence` if it's plainly
+    a letter). There is no `memo` under correspondence — do NOT invent that pair.
+
+  ### STAND-ALONE LEGAL ITEMS (carry legal weight on their own)
+  Some documents have independent legal effect regardless of the surrounding bundle
+  — a bank/performance guarantee, a title/sale deed, a promissory note, a bond, a
+  power of attorney, an undertaking, an indemnity. For these, set
+  `standalone.is_standalone_legal_item` true and `standalone.kind` (e.g.
+  "bank_guarantee", "title_deed", "promissory_note", "power_of_attorney"). Set
+  `standalone.status` ONLY if the document itself makes it obvious (e.g. a guarantee
+  whose validity date has clearly passed → "expired"; a registered deed →
+  "registered"); otherwise leave it null. Do NOT guess status from outside context.
+
+  ### Output Schema (return JSON exactly like this, no prose around it)
+
+  ```json
+  {
+    "short_descriptive_name": "REQUIRED. Concise single-line descriptor WITHOUT date. [Document Type] - [Specific Identifier]. MUST include the most specific identifier available (reference/number/parties). NEVER generic like 'Letter'. Examples: 'Legal Notice dtd 12-03-2019 - ref ABC/2019 to M/s XYZ', 'Sale Deed - Survey No. 45/2 Whitefield'. Under 12 words.",
+    "summary": {
+      "one_line": "Single sentence (<=200 chars): what this document is and what it asserts/requests/records.",
+      "paragraph": "3-5 sentences: who issued it, when, to whom, what it requests/records, central dates/amounts/references. Numbers verbatim. No editorialising."
+    },
+    "file_category": {
+      "category": "EXACT category snake_case key from the taxonomy. null only if the whole block is omitted.",
+      "sub_category": "EXACT sub_category key belonging to the chosen category.",
+      "confidence": "0.0-1.0 confidence in this (category, sub_category)."
+    },
+    "standalone": {
+      "is_standalone_legal_item": true,
+      "kind": "e.g. bank_guarantee / title_deed / promissory_note / power_of_attorney; null if not standalone.",
+      "status": "best-effort legal status if obvious from the document itself, else null."
+    },
+    "issuing_authority": "Issuing person/entity. null if absent.",
+    "reference_number": "File/letter/registration number exactly as shown. null if absent.",
+    "date_of_issue_text": "Original date as printed. null if absent.",
+    "date_of_issue_normalized": "YYYY-MM-DD or null.",
+    "subject": "Exact subject after 'Sub:'/'Re:'. null if absent.",
+    "recipient": "Recipient name/designation. null if absent.",
+    "signatories": [{"name": "Signatory name", "designation": "Title or null"}]
+  }
+  ```
+
+user: |
+  You are given the OCR text (and possibly page imagery) of a SINGLE document.
+  Extract essential metadata AND a substantive summary.
+
+  A CASE CONTEXT line (matter type, parties, forum) may be provided — use it to
+  disambiguate the document type and to recognize the named parties. It does NOT
+  change the taxonomy or override FORMAT-based classification.
+
+  CRITICAL for `short_descriptive_name`: this corpus has MANY documents of the same
+  type. The name MUST include the specific number/reference/parties so each doc is
+  uniquely findable. "Letter" or "Affidavit" alone is USELESS.
+
+  Classification priority: look at FORMAT first (notice? deed? order? invoice?),
+  not subject matter. Speed and accuracy over completeness.
+
+  {{ case_context }}
+
+  DOCUMENT TEXT:
+  {{ document_text }}
