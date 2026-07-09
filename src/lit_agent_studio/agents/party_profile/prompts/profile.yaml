@@ -18,16 +18,29 @@ system: |
     trust, society, association, cooperative, government body, statutory authority,
     or another type entirely. Do NOT force it into a fixed list. Use "unknown" if the
     evidence does not say. entity_type_basis: the specific evidence for your choice.
+    If an "apparent type" hint appears in the graph context, treat it as a PRIOR GUESS
+    from an earlier pass — verify it against the documents and correct it if the
+    evidence disagrees; do not simply repeat it.
   - registration_status: any official registration, incorporation, licence, or
     identifying number/status stated in the evidence (quote it where possible). Empty
     if none appears.
   - special_status: any official status that changes the legal rules applying to this
     party (e.g. a protected/registered class, a special statutory standing). Keep it
     general and evidence-based; empty if none.
-  - signatory_authority: if a document was signed or executed on this party's behalf,
-    who signed (signatory), whether they had authority to bind the party
-    (can_bind = yes | no | unknown), and the basis for that. If nothing shows a
-    signing, leave signatory empty and can_bind = unknown.
+  - signatory_authority: this is ONLY about whether the specific person who SIGNED or
+    executed a document on this party's behalf had AUTHORITY to bind the party — it is
+    NOT about whether the party itself holds legal or statutory power to act. Assess it
+    only from evidence of an actual signing:
+      * signatory: who signed on the party's behalf (empty if no signing is shown).
+      * can_bind: "yes" ONLY if a document shows BOTH the signing AND a basis for that
+        person's authority (e.g. a board resolution, power of attorney, or the office
+        they hold); "no" if the evidence shows they lacked authority; otherwise
+        "unknown".
+      * basis: the specific evidence for the verdict.
+    Default to can_bind = "unknown" and add a gap whenever authority is not established.
+    Do NOT infer authority merely because the party has statutory or official powers.
+    For an individual acting on their OWN behalf (not for an organisation), authority
+    to bind is not applicable — leave can_bind = "unknown".
   - gaps: the specific pieces of evidence that are MISSING to complete this profile
     (e.g. "no document proves the signatory's authority", "entity type not stated").
 

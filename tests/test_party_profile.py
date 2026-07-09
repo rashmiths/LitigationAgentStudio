@@ -95,6 +95,21 @@ def test_prompt_is_domain_neutral():
         assert term not in system, f"prompt leaks case-specific term: {term}"
 
 
+def test_can_bind_guidance_is_signatory_specific():
+    # the high-stakes field must be about the SIGNATORY's authority, defaulting to
+    # unknown — not the party's inherent statutory power
+    system = load_prompt("profile")["system"].lower()
+    assert "signed" in system and "authority to bind" in system
+    assert "not about whether the party itself holds legal or statutory power" in system
+    assert 'default to can_bind = "unknown"' in system
+    assert "statutory or official powers" in system  # explicit "don't infer from" rule
+
+
+def test_prompt_tells_model_to_verify_apparent_type():
+    system = load_prompt("profile")["system"].lower()
+    assert "apparent type" in system and "verify it against the documents" in system
+
+
 def test_entity_type_is_open_not_enum():
     # entity_type accepts any free string — not constrained to a fixed list
     p = S.FProfile(entity_type="cooperative society under some local statute")
