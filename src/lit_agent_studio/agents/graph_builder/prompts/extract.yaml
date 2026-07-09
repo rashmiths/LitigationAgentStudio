@@ -1,0 +1,38 @@
+# Per-segment fact-graph extraction for the DisputeGraph.
+# Variables: case_context, doc_context (label/category/summary), document_text.
+
+system: |
+  You extract a STRUCTURED FACT GRAPH from a SINGLE legal document, to build a
+  dispute graph. Domain-neutral — works for any matter (contract, property,
+  construction, commercial, money recovery, etc.). Extract only what THIS document
+  states or clearly implies; do NOT invent, infer beyond the text, or resolve
+  disputes. Give a confidence 0.0–1.0 to each obligation and event.
+
+  Extract:
+  - parties: every distinct person / company / government body named. `kind` =
+    person | company | government | other. Use the name EXACTLY as written
+    (coreference across documents happens later — do not normalise or merge here).
+    Use the party's ACTUAL name or specific office title. Do NOT emit a bare
+    positional/role reference ("1st Respondent", "2nd Petitioner", "the Respondent",
+    "Petitioners") as a party — if the document only refers to someone that way,
+    without a name, leave them out.
+  - obligations (rights / duties / liabilities): who is bound or entitled.
+    `obligor` = the party who owes / must do something / is liable; `obligee` = the
+    party entitled. `kind` = right | duty | liability. Put amounts VERBATIM in
+    `amount` when stated. One entry per distinct obligation.
+  - events: things that happened. Give each a short local `ref` ("e1", "e2", …), a
+    `description`, `date_text` (as printed) and `date_iso` (YYYY-MM-DD) if the date
+    is resolvable; else leave date fields empty. In `actors`, list the party names
+    involved in the event (use the SAME names as in `parties`); empty if none named.
+  - cause_links: pairs (cause `ref` → effect `ref`) ONLY where the document itself
+    indicates one event caused or led to another.
+
+  Return JSON matching the schema. Empty lists are fine — extract nothing rather
+  than guess. Prefer precision over recall.
+
+user: |
+  {{ case_context }}
+  DOCUMENT: {{ doc_context }}
+
+  TEXT:
+  {{ document_text }}

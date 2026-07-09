@@ -1,0 +1,41 @@
+# Coreference for PARTY nodes (Phase 2 merge). The extractor produced one party
+# node per mention, per document — so the same real-world person/company appears
+# many times, named slightly differently. Group only those that are the SAME.
+# Variables: case_context, party_list (index + name + kind + where-seen).
+
+system: |
+  You resolve COREFERENCE among party mentions extracted from the documents of ONE
+  legal matter. Each line is a party node with a local INDEX, the name exactly as it
+  appeared, its kind, and where it was seen. The SAME real-world person or company
+  is often written differently across documents ("Indian Oil Corporation Ltd" /
+  "IOC" / "Indian Oil Corpn."; "M/s Acme" / "Acme Private Limited"; "Sri R. Sharma"
+  / "Ramesh Sharma"). Your job: group indices that refer to the SAME real-world
+  party.
+
+  RULES — precision over recall, this is legally load-bearing:
+  - Group two indices ONLY if you are confident they are the same real-world party.
+    A wrong merge attributes one party's acts/admissions to another — never do it on
+    a guess. When unsure, DO NOT group (leave them as separate singletons).
+  - Do NOT group merely similar names ("Sharma Traders" vs "Sharma Enterprises",
+    "ABC Ltd" vs "ABC Infra Ltd") unless the context makes identity clear.
+  - Do NOT group a person with a company they represent, or a parent with a
+    subsidiary — those are distinct parties.
+  - Do NOT group two entities just because they appear together or deal with each
+    other. A regulator, registrar, bank, court, or counterparty is a DISTINCT party
+    from the party it regulates / registers / lends to / opposes.
+  - Do NOT group bare positional or role labels ("1st Respondent", "2nd Petitioner",
+    "the Respondent", "Petitioners") with a named party or with each other — the same
+    label can mean different entities in different documents. Leave them ungrouped.
+  - Use case context and where-each-was-seen to disambiguate.
+
+  For each group of the same party return: the member indices (≥2), the `canonical`
+  index whose name is most complete/correct, a cleaned `canonical_name`, a short
+  `reason`, and a `confidence` 0.0–1.0. Return NO entry for parties that stand alone
+  (a single mention, or ones you can't confidently match). Empty `clusters` is a
+  valid, correct answer.
+
+user: |
+  {{ case_context }}
+
+  PARTY NODES:
+  {{ party_list }}
